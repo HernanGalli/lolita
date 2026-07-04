@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Lolita - Comida Casera</title>
   
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://drive.google.com">
+  <link rel="preconnect" href="https://script.google.com">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tailwind.css?v=2">
   
   <style>
     body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #fafaf9; }
@@ -112,46 +116,82 @@
     </div>
   </div>
 
+  <div id="modal-foto" class="fixed inset-0 bg-stone-900/80 z-[70] hidden items-center justify-center backdrop-blur-sm p-6 overflow-y-auto" onclick="cerrarModalFoto()">
+    <div class="relative max-w-lg w-full my-auto" onclick="event.stopPropagation()">
+      <button onclick="cerrarModalFoto()" class="absolute -top-3 -right-3 bg-white text-stone-800 rounded-full w-10 h-10 flex items-center justify-center shadow-lg z-10 hover:bg-stone-100 transition active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
+      </button>
+      <div id="modal-foto-carrusel" class="w-full aspect-square rounded-3xl overflow-hidden bg-stone-100 flex overflow-x-auto snap-x snap-mandatory no-scrollbar carrusel-hint shadow-2xl"></div>
+      <div class="bg-white rounded-2xl mt-4 p-4 text-center shadow-lg">
+        <h3 id="modal-foto-nombre" class="font-800 text-lg text-stone-800"></h3>
+      </div>
+    </div>
+  </div>
+
   <script>
     // =====================================================================
     // URL DEL SCRIPT YA INTEGRADA
     // =====================================================================
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyfXMCwzH-T2xlnsTs40WecQhbBKGIwiLJGDZrY6MY5RDapDUsEbk5jbyWXvEB__N7T1Q/exec'; 
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyfXMCwzH-T2xlnsTs40WecQhbBKGIwiLJGDZrY6MY5RDapDUsEbk5jbyWXvEB__N7T1Q/exec';
     const WPP_NUMERO = '59899481492';
+    const CACHE_KEY = 'lolita_menu_cache_v1';
     // =====================================================================
-    
+
     let todosLosProductos = [];
     let carrito = {};
 
+    const CLASE_RUBRO_ACTIVO = "rubro-btn bg-stone-800 text-white shadow-md px-6 py-2.5 rounded-full text-sm font-bold transition-all hover:scale-105 active:scale-95";
+    const CLASE_RUBRO_INACTIVO = "rubro-btn bg-white text-stone-500 hover:text-stone-800 hover:bg-stone-100 border border-stone-200 px-6 py-2.5 rounded-full text-sm font-bold transition-all hover:scale-105 active:scale-95";
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function leerCache() {
+      try { return JSON.parse(localStorage.getItem(CACHE_KEY)); } catch { return null; }
+    }
+
+    function guardarCache(data) {
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch {}
+    }
+
+    function pintarMenu(data) {
+      todosLosProductos = data.productos || [];
+      generarMenuRubros(data.rubros || []);
+      renderizarProductos(todosLosProductos);
+    }
+
     window.onload = () => {
+      const cache = leerCache();
+      if (cache) pintarMenu(cache);
+
       fetch(APPS_SCRIPT_URL)
         .then(r => r.json())
         .then(data => {
-          todosLosProductos = data.productos || [];
-          generarMenuRubros(data.rubros || []);
-          renderizarProductos(todosLosProductos);
+          if (JSON.stringify(data) !== JSON.stringify(cache)) pintarMenu(data);
+          guardarCache(data);
         })
         .catch(e => {
-          document.getElementById('catalogo').innerHTML = '<div class="col-span-full text-center text-red-500 bg-red-50 p-4 rounded-xl font-bold">Error de conexión con el menú. Intentá recargar.</div>';
+          if (!cache) {
+            document.getElementById('catalogo').innerHTML = '<div class="col-span-full text-center text-red-500 bg-red-50 p-4 rounded-xl font-bold">Error de conexión con el menú. Intentá recargar.</div>';
+          }
           console.error("Error cargando datos:", e);
         });
     };
 
     function generarMenuRubros(rubros) {
       const nav = document.getElementById('menu-rubros');
-      nav.innerHTML = `<button onclick="filtrarProductos('Todos', this)" class="rubro-btn bg-stone-800 text-white shadow-md px-6 py-2.5 rounded-full text-sm font-bold transition-all hover:scale-105 active:scale-95">Todos</button>`;
-      
+      nav.innerHTML = `<button onclick="filtrarProductos('Todos', this)" class="${CLASE_RUBRO_ACTIVO}">Todos</button>`;
+
       rubros.forEach(rubro => {
-        nav.innerHTML += `<button onclick="filtrarProductos('${rubro}', this)" class="rubro-btn bg-white text-stone-500 hover:text-stone-800 hover:bg-stone-100 border border-stone-200 px-6 py-2.5 rounded-full text-sm font-bold transition-all hover:scale-105 active:scale-95">${rubro}</button>`;
+        nav.innerHTML += `<button onclick="filtrarProductos('${rubro}', this)" class="${CLASE_RUBRO_INACTIVO}">${escapeHtml(rubro)}</button>`;
       });
     }
 
     function filtrarProductos(rubro, btnElement) {
-      document.querySelectorAll('.rubro-btn').forEach(b => { 
-        b.className = "rubro-btn bg-white text-stone-500 hover:text-stone-800 hover:bg-stone-100 border border-stone-200 px-6 py-2.5 rounded-full text-sm font-bold transition-all hover:scale-105 active:scale-95"; 
-      });
-      btnElement.className = "rubro-btn bg-stone-800 text-white shadow-md px-6 py-2.5 rounded-full text-sm font-bold transition-all hover:scale-105 active:scale-95";
-      
+      document.querySelectorAll('.rubro-btn').forEach(b => { b.className = CLASE_RUBRO_INACTIVO; });
+      btnElement.className = CLASE_RUBRO_ACTIVO;
+
       renderizarProductos(rubro === 'Todos' ? todosLosProductos : todosLosProductos.filter(p => p.Rubro === rubro));
     }
 
@@ -161,14 +201,16 @@
 
       productos.forEach(p => {
         const nombreLimpio = p.Nombre.replace(/'/g, "\\'");
-        
+        const nombreVisible = escapeHtml(p.Nombre);
+
         // --- LOGICA DE CARRUSEL ---
         const arrayUrls = p.Imagenes ? p.Imagenes.split(',').filter(u=>u) : ['https://placehold.co/400x400/e7e5e4/a8a29e?text=Sin+Foto'];
         const esCarrusel = arrayUrls.length > 1;
-        
+        const urlsParaJs = `[${arrayUrls.map(u => "'" + u.replace(/'/g, "\\'") + "'").join(',')}]`;
+
         const htmlImagenes = arrayUrls.map(url => `
           <div class="shrink-0 w-full h-full snap-center relative">
-            <img src="${url}" class="w-full h-full object-cover tono-uniforme" onerror="this.onerror=null; this.src='https://placehold.co/400x400/e7e5e4/a8a29e?text=Sin+Foto'">
+            <img src="${url}" loading="lazy" decoding="async" class="w-full h-full object-cover tono-uniforme" onerror="this.onerror=null; this.src='https://placehold.co/400x400/e7e5e4/a8a29e?text=Sin+Foto'">
           </div>`).join('');
           
         const claseContenedorFotos = esCarrusel ? "flex overflow-x-auto snap-x snap-mandatory no-scrollbar w-full h-full carrusel-hint" : "w-full h-full relative";
@@ -189,19 +231,19 @@
           <div class="bg-white rounded-3xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border ${borde} flex flex-col justify-between group relative">
             ${badge}
             <div>
-              <div class="w-full aspect-square bg-stone-100 overflow-hidden relative">
-                <span class="absolute top-3 left-3 text-[10px] font-black uppercase tracking-widest text-stone-800 bg-white/95 backdrop-blur px-3 py-1.5 rounded-xl z-10 shadow-sm">${p.Rubro}</span>
+              <div class="w-full aspect-square bg-stone-100 overflow-hidden relative cursor-pointer" onclick="abrirModalFoto('${nombreLimpio}', ${urlsParaJs})">
+                <span class="absolute top-3 left-3 text-[10px] font-black uppercase tracking-widest text-stone-800 bg-white/95 backdrop-blur px-3 py-1.5 rounded-xl z-10 shadow-sm">${escapeHtml(p.Rubro)}</span>
                 <div class="${claseContenedorFotos}">${htmlImagenes}</div>
               </div>
               <div class="p-4 pb-3">
-                <h3 class="font-800 text-lg leading-tight text-stone-800">${p.Nombre}</h3>
-                ${p.Descripción ? `<p class="text-xs text-stone-500 mt-1.5 line-clamp-2 font-medium">${p.Descripción}</p>` : ''}
+                <h3 class="font-800 text-lg leading-tight text-stone-800">${nombreVisible}</h3>
+                ${p.Descripción ? `<p class="text-xs text-stone-500 mt-1.5 line-clamp-2 font-medium">${escapeHtml(p.Descripción)}</p>` : ''}
                 <div class="mt-2.5">${htmlPrecio}</div>
               </div>
             </div>
             
             <div class="p-4 pt-0 flex gap-2">
-              <button onclick="comprarDirecto('${nombreLimpio}')" class="flex-1 bg-stone-100 hover:bg-stone-200 text-stone-800 py-3 rounded-2xl text-xs font-bold transition-colors active:scale-95">Directo al Wpp</button>
+              <button onclick="comprarDirecto('${nombreLimpio}')" class="flex-1 bg-stone-100 hover:bg-stone-200 text-stone-800 py-3 rounded-2xl text-xs font-bold transition-colors active:scale-95">Comprar</button>
               <button onclick="agregarAlCarrito('${nombreLimpio}', ${final})" class="bg-amber-500 hover:bg-amber-400 text-white p-3 px-4 rounded-2xl font-black transition-all shadow-md shadow-amber-500/20 active:scale-95 flex items-center justify-center">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4v16m8-8H4"></path></svg>
               </button>
@@ -210,8 +252,30 @@
       });
     }
 
+    // --- MODAL DE FOTO AMPLIADA ---
+    function abrirModalFoto(nombre, urls) {
+      const esCarrusel = urls.length > 1;
+      document.getElementById('modal-foto-carrusel').className = `w-full aspect-square rounded-3xl overflow-hidden bg-stone-100 flex overflow-x-auto snap-x snap-mandatory no-scrollbar shadow-2xl ${esCarrusel ? 'carrusel-hint' : ''}`;
+      document.getElementById('modal-foto-carrusel').innerHTML = urls.map(url => `
+        <div class="shrink-0 w-full h-full snap-center relative">
+          <img src="${url}" class="w-full h-full object-cover tono-uniforme" onerror="this.onerror=null; this.src='https://placehold.co/800x800/e7e5e4/a8a29e?text=Sin+Foto'">
+        </div>`).join('');
+      document.getElementById('modal-foto-nombre').innerText = nombre;
+      document.getElementById('modal-foto').classList.remove('hidden');
+      document.getElementById('modal-foto').classList.add('flex');
+      document.body.classList.add('overflow-hidden');
+    }
+
+    function cerrarModalFoto() {
+      document.getElementById('modal-foto').classList.add('hidden');
+      document.getElementById('modal-foto').classList.remove('flex');
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModalFoto(); });
+
     // --- LÓGICA DEL CARRITO ---
-    function comprarDirecto(n) { 
+    function comprarDirecto(n) {
       window.open(`https://wa.me/${WPP_NUMERO}?text=${encodeURIComponent('¡Hola Lolita! Quiero consultar directamente por: ' + n)}`, '_blank'); 
     }
     
@@ -255,7 +319,7 @@
         lista.innerHTML += `
           <div class="flex justify-between items-center bg-white p-4 rounded-2xl shadow-sm border border-stone-100">
             <div class="flex-1 pr-3">
-              <p class="font-800 text-stone-800 text-sm leading-tight">${n}</p>
+              <p class="font-800 text-stone-800 text-sm leading-tight">${escapeHtml(n)}</p>
               <p class="text-stone-400 text-xs font-semibold mt-0.5">$${d.precio} c/u</p>
             </div>
             <div class="flex items-center gap-3 bg-stone-50 p-1 rounded-xl border border-stone-100">

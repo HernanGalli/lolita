@@ -4,8 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin - Lolita</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tailwind.css?v=2">
   <style> body { font-family: 'Plus Jakarta Sans', sans-serif; } .no-scrollbar::-webkit-scrollbar { display: none; } </style>
 </head>
 <body class="bg-stone-100 min-h-screen pb-20 relative">
@@ -107,7 +109,7 @@
       const pass = document.getElementById('input-pass').value;
       const errorMsg = document.getElementById('error-login');
       
-      if(pass === 'lolita2026') {
+      if(pass === 'Lolita2026') {
         // Guarda el momento exacto en el que inició sesión
         localStorage.setItem('lolita_admin_auth', Date.now()); 
         
@@ -143,10 +145,13 @@
       }).catch(e => alert("Error conectando con la base de datos"));
     }
 
+    const CLASE_TAB_ACTIVO = "flex-1 min-w-[120px] py-2.5 rounded-lg bg-amber-100 text-amber-700 font-bold";
+    const CLASE_TAB_INACTIVO = "flex-1 min-w-[120px] py-2.5 rounded-lg text-stone-500 font-bold";
+
     function cambiarTab(tab) {
       ['nuevo', 'editar', 'rubros'].forEach(t => {
         document.getElementById(`seccion-${t}`).classList.toggle('hidden', tab !== t);
-        document.getElementById(`tab-${t}`).className = tab === t ? "flex-1 min-w-[120px] py-2.5 rounded-lg bg-amber-100 text-amber-700 font-bold" : "flex-1 min-w-[120px] py-2.5 rounded-lg text-stone-500 font-bold";
+        document.getElementById(`tab-${t}`).className = tab === t ? CLASE_TAB_ACTIVO : CLASE_TAB_INACTIVO;
       });
     }
 
@@ -188,7 +193,13 @@
         const opts = rubros.map(r => `<option value="${r}" ${r===p.Rubro ? 'selected' : ''}>${r}</option>`).join('');
 
         lista.innerHTML += `
-          <div class="bg-white p-5 rounded-3xl shadow-sm border border-stone-200">
+          <div class="bg-white p-5 rounded-3xl shadow-sm border border-stone-200 flex gap-3">
+            <div class="flex flex-col items-center gap-1 pt-1 shrink-0">
+              <button onclick="moverProducto(${i}, -1)" ${i === 0 ? 'disabled' : ''} class="w-8 h-8 flex items-center justify-center bg-stone-100 hover:bg-stone-200 rounded-lg text-stone-600 font-black transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none">↑</button>
+              <span class="text-[10px] font-bold text-stone-400">${i + 1}</span>
+              <button onclick="moverProducto(${i}, 1)" ${i === productos.length - 1 ? 'disabled' : ''} class="w-8 h-8 flex items-center justify-center bg-stone-100 hover:bg-stone-200 rounded-lg text-stone-600 font-black transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none">↓</button>
+            </div>
+            <div class="flex-1 min-w-0">
             <input type="text" id="edit-nombre-${i}" value="${p.Nombre}" class="w-full mb-2 p-2.5 rounded-xl border text-sm font-semibold">
             <div class="grid grid-cols-2 gap-3 mb-2">
               <input type="number" id="edit-precio-${i}" value="${p.Precio}" class="w-full p-2.5 rounded-xl border text-sm font-semibold" placeholder="Precio">
@@ -196,7 +207,7 @@
             </div>
             <input type="number" id="edit-desc-${i}" value="${p.Descuento || 0}" class="w-full mb-2 p-2.5 rounded-xl border text-sm font-semibold" placeholder="% Desc">
             <textarea id="edit-descrip-${i}" class="w-full mb-3 p-2.5 rounded-xl border text-sm">${p.Descripción || ''}</textarea>
-            
+
             <div class="bg-stone-50 p-3 rounded-xl mb-3 border">
               <label class="text-xs font-bold text-stone-500 mb-2 block">Fotos actuales (Haz click en X para quitar)</label>
               <div id="galeria-${i}" class="flex gap-2 overflow-x-auto no-scrollbar mb-3"></div>
@@ -207,6 +218,7 @@
             <div class="flex gap-2">
               <button onclick="guardarProducto(${i}, '${p.Nombre.replace(/'/g, "\\'")}')" id="btn-edit-p-${i}" class="flex-1 bg-stone-800 text-white font-bold py-3 rounded-xl text-sm hover:bg-stone-900 transition active:scale-95">Guardar</button>
               <button onclick="eliminarFila('producto', '${p.Nombre.replace(/'/g, "\\'")}')" class="bg-red-50 hover:bg-red-100 text-red-600 p-3 rounded-xl border transition active:scale-95 font-bold">X</button>
+            </div>
             </div>
           </div>`;
           setTimeout(() => renderizarMiniaturas(i), 0);
@@ -230,6 +242,13 @@
       if(btnElement) { btnElement.disabled = true; btnElement.innerHTML = "..."; }
       return fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(payload), redirect: "follow" })
         .then(res => res.json()).then(d => { if(d.status === 'success') location.reload(); else alert("Error: " + d.message); });
+    }
+
+    function moverProducto(i, direccion) {
+      const j = i + direccion;
+      if (j < 0 || j >= productos.length) return;
+      [productos[i], productos[j]] = [productos[j], productos[i]];
+      callAPI({ tipo: 'producto', action: 'reordenar', orden: productos.map(p => p.Nombre) });
     }
 
     async function guardarProducto(i, original) {
